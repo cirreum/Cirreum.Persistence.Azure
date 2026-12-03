@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Container time-to-live is set when a container is auto-created
+  (`IsAutoResourceCreationEnabled`):
+  - an entity with `[DefaultTimeToLive(...)]` creates its container with that default,
+    whether or not it implements `ITimeToLiveEntity`;
+  - an entity that implements `ITimeToLiveEntity` and declares no default creates its
+    container with time-to-live on and no default, so only entities that set `TimeToLive`
+    expire;
+  - any other entity leaves time-to-live off, as before.
+- When an auto-created container already exists and its time-to-live differs from what the
+  entity declares, the difference is logged: a warning when the entity declares
+  `[DefaultTimeToLive]`, information otherwise. Existing containers are never modified.
+
+### Changed
+
+- Entities that share a container must declare the same container settings (partition key
+  path, unique keys, indexing policy, time-to-live). With `IsAutoResourceCreationEnabled`,
+  the first operation on an entity whose settings differ from those of an entity already
+  resolved for the same container and service key now throws `InvalidOperationException`
+  naming both entities and the settings that differ. Previously the container was created
+  from whichever entity was used first and the other declaration was ignored. Declare shared
+  settings once, for example on a base record both entities derive from.
+
+### Fixed
+
+- `TimeToLive` set on an entity is now written to and read from the stored document as
+  `ttl` (fixed in Cirreum.Persistence.NoSql 1.1.0; this release takes that version).
+
 ## [4.0.14] - 2026-11-29
 
 ### Updated

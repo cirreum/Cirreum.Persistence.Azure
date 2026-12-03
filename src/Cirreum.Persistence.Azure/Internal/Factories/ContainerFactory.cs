@@ -38,7 +38,10 @@ internal sealed class ContainerFactory<TEntity>(
 	where TEntity : IEntity {
 
 	private static readonly ContainerProperties ContainerProperties =
-		GetContainerProperties();
+		ContainerPropertiesResolver.GetContainerProperties<TEntity>();
+
+	private static readonly ContainerDefinition Definition =
+		ContainerDefinition.From(ContainerProperties);
 
 	private readonly ConcurrentDictionary<string, Lazy<Task<Container>>> _containers =
 		new(StringComparer.Ordinal);
@@ -99,6 +102,10 @@ internal sealed class ContainerFactory<TEntity>(
 					.GetContainer(ContainerProperties.Id);
 			}
 
+			// Container settings are only applied here, on creation, so this is the only mode in
+			// which two entity types declaring different settings for one container can matter.
+			ContainerDefinitionRegistry.Shared.EnsureAgreement(key, typeof(TEntity), Definition);
+
 			// Typed rather than var: the call returns DatabaseResponse, and only the implicit
 			// conversion to Database exposes CreateContainerIfNotExistsAsync.
 			Database database = await provider
@@ -124,6 +131,24 @@ internal sealed class ContainerFactory<TEntity>(
 					key);
 			}
 
+			// An existing container is never modified. Say so when it means the declared
+			// time-to-live is not in effect: a warning when the entity declares a default,
+			// information when the setting is only implied by ITimeToLiveEntity.
+			if (response.StatusCode != HttpStatusCode.Created
+				&& response.Resource is { } existing
+				&& existing.DefaultTimeToLive != Definition.DefaultTimeToLive) {
+				logger.Log(
+					Definition.DefaultTimeToLive > 0 ? LogLevel.Warning : LogLevel.Information,
+					"Cosmos container {ContainerId} in database {DatabaseId} already exists with time-to-live " +
+					"{ExistingTimeToLive}, but entity {EntityType} declares time-to-live {DeclaredTimeToLive}. " +
+					"Existing containers are not modified; update the container for the declared setting to take effect.",
+					ContainerProperties.Id,
+					settings.DatabaseId,
+					ContainerDefinition.DescribeTimeToLive(existing.DefaultTimeToLive),
+					entityName,
+					ContainerDefinition.DescribeTimeToLive(Definition.DefaultTimeToLive));
+			}
+
 			return response;
 
 		} catch (Exception ex) {
@@ -142,33 +167,6 @@ internal sealed class ContainerFactory<TEntity>(
 			throw;
 
 		}
-
-	}
-
-	private static ContainerProperties GetContainerProperties() {
-
-		var itemType = typeof(TEntity);
-		itemType.EnsureIsItemType();
-
-		var containerName =
-			ContainerNameResolver.GetContainerName(itemType);
-
-		var partitionKeyPath =
-			PartitionKeyPathResolver.GetPartitionKeyPath(itemType);
-
-		var uniqueKeyPolicy =
-			UniqueKeyPolicyResolver.GetUniqueKeyPolicy(itemType);
-
-		var indexingPolicy =
-			IndexingPolicyResolver.GetIndexingPolicy(itemType);
-
-		return new ContainerProperties {
-			Id = containerName,
-			PartitionKeyPath = partitionKeyPath,
-			UniqueKeyPolicy = uniqueKeyPolicy ?? new(),
-			IndexingPolicy = indexingPolicy ?? new(),
-			PartitionKeyDefinitionVersion = PartitionKeyDefinitionVersion.V2
-		};
 
 	}
 

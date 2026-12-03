@@ -240,6 +240,42 @@ The resolver automatically derives JSON paths from `[JsonPropertyName]` attribut
 | `[CompositeIndex]` | Property | Groups properties into composite indexes by name, ordered by position |
 | `[SpatialIndex]` | Property | Adds spatial indexing (`Point`, `LineString`, `Polygon`, `MultiPolygon`) |
 
+## Time to Live
+
+An entity that implements `ITimeToLiveEntity` (including every `Entity`-derived type) can set `TimeToLive`, stored as `ttl` on the document. Set it to `null` to use the container default, or to `Timeout.InfiniteTimeSpan` to never expire.
+
+Cosmos DB only honors `ttl` when time-to-live is enabled on the container. When `IsAutoResourceCreationEnabled` is `true`, a container is created with:
+
+| Entity | Container time-to-live |
+|--------|------------------------|
+| Has `[DefaultTimeToLive(...)]` | On, with that default |
+| Implements `ITimeToLiveEntity`, no attribute | On, no default (only entities that set `TimeToLive` expire) |
+| Neither | Off |
+
+```csharp
+[Container("sessions")]
+[DefaultTimeToLive(hours: 12)]
+public record Session : Entity { }
+```
+
+An existing container is never modified. If its setting differs from the declared one, the difference is logged on first use; update the container yourself. Time-to-live is measured from each document's last write, so enabling a default on an existing container deletes documents older than that default.
+
+## Shared Containers
+
+Entities that map to the same container must declare the same container settings: partition key path, unique keys, indexing policy and time-to-live. When `IsAutoResourceCreationEnabled` is `true`, the first operation on an entity whose settings differ from an entity already resolved for that container throws `InvalidOperationException` naming both entities and the differing settings.
+
+Declare the container once, on a base record:
+
+```csharp
+[Container("messages")]
+[PartitionKeyPath("/partition")]
+[DefaultTimeToLive(days: 730)]
+public abstract record MessageEntity : Entity { }
+
+public record SmsMessage : MessageEntity { }
+public record EmailMessage : MessageEntity { }
+```
+
 ## Soft Delete
 
 Entities that implement `IDeletableEntity` participate in soft-delete semantics. The `softDelete` parameter on `DeleteAsync` defaults to `true` — destructive hard-delete requires explicit opt-in:
