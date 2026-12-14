@@ -3,14 +3,16 @@ namespace Cirreum.Persistence.Internal.Resolvers;
 using Microsoft.Azure.Cosmos;
 using System.Collections.ObjectModel;
 using System.Reflection;
-using System.Text.Json.Serialization;
+using System.Text.Json;
 
 internal static class IndexingPolicyResolver {
 
-	public static IndexingPolicy? GetIndexingPolicy<TEntity>() where TEntity : IEntity =>
-		GetIndexingPolicy(typeof(TEntity));
+	public static IndexingPolicy? GetIndexingPolicy<TEntity>(JsonNamingPolicy? namingPolicy = null) where TEntity : IEntity =>
+		GetIndexingPolicy(typeof(TEntity), namingPolicy);
 
-	public static IndexingPolicy? GetIndexingPolicy(Type itemType) {
+	public static IndexingPolicy? GetIndexingPolicy(Type itemType, JsonNamingPolicy? namingPolicy = null) {
+
+		namingPolicy ??= JsonNamingPolicy.CamelCase;
 
 		var policyAttribute = itemType.GetCustomAttribute<IndexingPolicyAttribute>();
 
@@ -24,9 +26,9 @@ internal static class IndexingPolicyResolver {
 		};
 
 		ResolveExcludedPaths(itemType, policy);
-		ResolveIncludedPaths(itemType, policy);
-		ResolveCompositeIndexes(itemType, policy);
-		ResolveSpatialIndexes(itemType, policy);
+		ResolveIncludedPaths(itemType, policy, namingPolicy);
+		ResolveCompositeIndexes(itemType, policy, namingPolicy);
+		ResolveSpatialIndexes(itemType, policy, namingPolicy);
 
 		return policy;
 	}
@@ -38,7 +40,7 @@ internal static class IndexingPolicyResolver {
 		}
 	}
 
-	private static void ResolveIncludedPaths(Type itemType, IndexingPolicy policy) {
+	private static void ResolveIncludedPaths(Type itemType, IndexingPolicy policy, JsonNamingPolicy namingPolicy) {
 
 		foreach (var property in itemType.GetProperties()) {
 
@@ -48,12 +50,12 @@ internal static class IndexingPolicyResolver {
 				continue;
 			}
 
-			var path = attribute.Path ?? $"/{ResolvePropertyName(property)}/?";
+			var path = attribute.Path ?? $"/{ResolvePropertyName(property, namingPolicy)}/?";
 			policy.IncludedPaths.Add(new IncludedPath { Path = path });
 		}
 	}
 
-	private static void ResolveCompositeIndexes(Type itemType, IndexingPolicy policy) {
+	private static void ResolveCompositeIndexes(Type itemType, IndexingPolicy policy, JsonNamingPolicy namingPolicy) {
 
 		var groupMap = new Dictionary<string, List<(int Position, CompositePath Path)>>();
 
@@ -61,7 +63,7 @@ internal static class IndexingPolicyResolver {
 
 			foreach (var attribute in property.GetCustomAttributes<CompositeIndexAttribute>()) {
 
-				var path = attribute.Path ?? $"/{ResolvePropertyName(property)}";
+				var path = attribute.Path ?? $"/{ResolvePropertyName(property, namingPolicy)}";
 
 				var compositePath = new CompositePath {
 					Path = path,
@@ -88,7 +90,7 @@ internal static class IndexingPolicyResolver {
 		}
 	}
 
-	private static void ResolveSpatialIndexes(Type itemType, IndexingPolicy policy) {
+	private static void ResolveSpatialIndexes(Type itemType, IndexingPolicy policy, JsonNamingPolicy namingPolicy) {
 
 		var spatialMap = new Dictionary<string, List<SpatialType>>();
 
@@ -96,7 +98,7 @@ internal static class IndexingPolicyResolver {
 
 			foreach (var attribute in property.GetCustomAttributes<SpatialIndexAttribute>()) {
 
-				var path = attribute.Path ?? $"/{ResolvePropertyName(property)}/*";
+				var path = attribute.Path ?? $"/{ResolvePropertyName(property, namingPolicy)}/*";
 
 				if (spatialMap.TryGetValue(path, out var types)) {
 					types.Add(MapSpatialType(attribute.SpatialType));
@@ -118,14 +120,8 @@ internal static class IndexingPolicyResolver {
 		}
 	}
 
-	private static string ResolvePropertyName(PropertyInfo property) {
-
-		var jsonAttribute = property.GetCustomAttribute<JsonPropertyNameAttribute>();
-
-		return jsonAttribute is not null
-			? jsonAttribute.Name
-			: property.Name.Camelize();
-	}
+	internal static string ResolvePropertyName(PropertyInfo property, JsonNamingPolicy namingPolicy) =>
+		StoredPropertyName.Resolve(property, namingPolicy) ?? namingPolicy.ConvertName(property.Name);
 
 	private static IndexingMode MapIndexingMode(Persistence.IndexingMode mode) =>
 		mode switch {

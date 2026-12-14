@@ -31,10 +31,24 @@ internal sealed class ContainerDefinitionRegistry {
 		}
 
 		throw new InvalidOperationException(
-			$"Entities '{entityType.FullName}' and '{first.EntityType.FullName}' both use container " +
-			$"'{definition.ContainerId}' (service key '{serviceKey}') but declare different container settings: " +
+			DescribeConflict(entityType, first.EntityType, definition.ContainerId, serviceKey, differences));
+
+	}
+
+	public static string DescribeConflict(
+		Type entityType,
+		Type firstEntityType,
+		string containerId,
+		string? serviceKey,
+		IReadOnlyList<string> differences) {
+
+		var scope = serviceKey is null ? "" : $" (service key '{serviceKey}')";
+
+		return
+			$"Entities '{entityType.FullName}' and '{firstEntityType.FullName}' both use container " +
+			$"'{containerId}'{scope} but declare different container settings: " +
 			$"{string.Join("; ", differences)}. A container has one set of settings, applied when it is created. " +
-			"Declare them once, for example on a shared base record that both entities derive from.");
+			"Declare them once, for example on a shared base record that both entities derive from.";
 
 	}
 

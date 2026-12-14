@@ -51,14 +51,8 @@ sealed partial class DefaultProtectedRepository<TEntity>
 	private string ParentJsonName =>
 		this._parentJsonName ??= this.ResolveJsonName(nameof(IProtectedResource.ParentResourceId));
 
-	private string ResolveJsonName(string propertyName) {
-		var property = typeof(TEntity).GetProperty(propertyName);
-		var attribute = property?.GetCustomAttributes(typeof(System.Text.Json.Serialization.JsonPropertyNameAttribute), true);
-		if (attribute is [System.Text.Json.Serialization.JsonPropertyNameAttribute jsonAttribute, ..]) {
-			return jsonAttribute.Name;
-		}
-		return this._namingPolicy.ConvertName(propertyName);
-	}
+	private string ResolveJsonName(string propertyName) =>
+		Internal.StoredPropertyName.Resolve(typeof(TEntity), propertyName, this._namingPolicy);
 
 	private static System.Text.Json.JsonNamingPolicy ResolveNamingPolicy(string serviceKey) =>
 		Internal.InstanceSettingsRegistry.TryGetSettings(serviceKey)?.SerializationOptions.MappedNamingPolicy

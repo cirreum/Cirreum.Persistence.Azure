@@ -1,28 +1,34 @@
-﻿namespace Cirreum.Persistence.Internal.Resolvers;
+namespace Cirreum.Persistence.Internal.Resolvers;
 
 using Microsoft.Azure.Cosmos;
 using System.Reflection;
+using System.Text.Json;
 
 internal static class UniqueKeyPolicyResolver {
 
 	static readonly Type ukAttributeType = typeof(UniqueKeyAttribute);
 
-	public static UniqueKeyPolicy? GetUniqueKeyPolicy<TEntity>() where TEntity : IEntity =>
-		GetUniqueKeyPolicy(typeof(TEntity));
+	public static UniqueKeyPolicy? GetUniqueKeyPolicy<TEntity>(JsonNamingPolicy? namingPolicy = null) where TEntity : IEntity =>
+		GetUniqueKeyPolicy(typeof(TEntity), namingPolicy);
 
-	public static UniqueKeyPolicy? GetUniqueKeyPolicy(Type itemType) {
+	public static UniqueKeyPolicy? GetUniqueKeyPolicy(Type itemType, JsonNamingPolicy? namingPolicy = null) {
+
+		namingPolicy ??= JsonNamingPolicy.CamelCase;
 
 		var keyNameToPathsMap = new Dictionary<string, List<string>>();
 
-		foreach ((var uniqueKey, var propertyName) in itemType.GetProperties()
+		foreach ((var uniqueKey, var property) in itemType.GetProperties()
 					 .Where(x => Attribute.IsDefined(x, ukAttributeType))
-					 .Select(x => (x.GetCustomAttribute<UniqueKeyAttribute>(), x.Name))) {
+					 .Select(x => (x.GetCustomAttribute<UniqueKeyAttribute>(), x))) {
 
 			if (uniqueKey is null) {
 				continue;
 			}
 
-			var propertyValue = (uniqueKey.PropertyPath ?? $"/{propertyName ?? ""}")!;
+			// A key with no explicit path uses the stored property name, resolved the same
+			// way as the indexing paths.
+			var propertyValue =
+				uniqueKey.PropertyPath ?? $"/{IndexingPolicyResolver.ResolvePropertyName(property, namingPolicy)}";
 
 
 			if (keyNameToPathsMap.TryGetValue(uniqueKey.KeyName, out var value)

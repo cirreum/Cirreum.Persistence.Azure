@@ -7,6 +7,70 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `CosmosContainerDefinition` reports the container settings an entity type declares, with
+  no Cosmos connection and no service registration:
+  - `Get<TEntity>()` / `Get(Type)` for one entity type;
+  - an optional `JsonNamingPolicy` on `Get` and `GetAll` for an instance that does not
+    serialize in camel case (see Fixed);
+  - `GetAll(...)` over assemblies or entity types returns one definition per container and
+    throws `InvalidOperationException`, with the same differences text as the runtime check,
+    when two entities declare different settings for one container;
+  - `UniqueKeys` and `IndexingPolicy` (`CosmosIndexingPolicy`, `CosmosCompositePath`,
+    `CosmosSpatialIndex`) are structured lists; `IndexingPolicy` is `null` when the entity
+    declares none;
+  - `TimeToLive` (`CosmosTimeToLive`) is `Off`, `Enabled`, or `EnabledWithDefault` with its
+    seconds;
+  - `PartitionKeyVersion` reports the partition key definition version (2);
+  - `ToContainerProperties()` returns the Cosmos SDK `ContainerProperties`;
+  - `ToArmResource()` returns the `resource` object of an Azure Resource Manager
+    `sqlDatabases/containers` resource (`defaultTtl`, `partitionKey.paths`, lower-case
+    indexing mode and sort orders), omitting settings the entity does not declare.
+- Containers are auto-created from `CosmosContainerDefinition`, so the definition a tool
+  reads is the definition a container is created with.
+
+### Changed
+
+- A LINQ query that refers to a property that is never stored (`[JsonIgnore]`) now throws
+  `InvalidOperationException` naming the property. Previously it was translated to a
+  property no document has and matched nothing. This applies to `Entity.ModifiedOn`, which
+  is computed from `_ts`: query `ModifiedOnRaw` (Unix time in seconds) instead. `CreatedOn`
+  is stored and is unaffected.
+
+### Fixed
+
+A stored property has one name, decided by the serializer: `[JsonPropertyName]` when
+present, otherwise the instance's `SerializationOptions.NamingPolicy`. Queries and derived
+container paths did not all follow that rule. They do now.
+
+- LINQ queries name a property as it is stored. Previously every query used the camel-cased
+  C# property name, so:
+  - a predicate on a property with `[JsonPropertyName]` named a property no document has
+    and matched nothing. This included `Entity.Etag` (`_etag`) and `Entity.ModifiedOnRaw`
+    (`_ts`);
+  - with a `NamingPolicy` other than `CamelCase`, every predicate did the same.
+
+  Queries on properties without `[JsonPropertyName]`, under the default policy, are
+  translated exactly as before, including how constants (dates, enums, GUIDs, numbers) are
+  written.
+- Index and unique-key paths derived from a property name follow the instance's
+  `NamingPolicy`. Previously they were always camel-cased. Unchanged under the default
+  policy.
+- The `ModifiedBy` and `ModifiedInTimeZone` paths written by `UpdatePartialAsync` follow
+  `[JsonPropertyName]` and the instance's `NamingPolicy`. Unchanged under the default policy.
+- A `[UniqueKey]` with a `null` path now uses the stored property name, as the indexing
+  attributes do. Previously it used the C# property name unchanged (`/Email`), a path no
+  stored document has under the default camel-case serialization.
+- The package no longer requires the ASP.NET Core shared framework. It declared a reference to
+  `Microsoft.AspNetCore.App` and used nothing from it, which made every application that
+  referenced it depend on the ASP.NET Core runtime. `IHttpClientFactory` now comes from the
+  `Microsoft.Extensions.Http` package.
+
+### Updated
+
+- Updated NuGet packages (.NET 10.0.16 security servicing wave).
+
 ## [4.1.0] - 2026-12-03
 
 ### Added

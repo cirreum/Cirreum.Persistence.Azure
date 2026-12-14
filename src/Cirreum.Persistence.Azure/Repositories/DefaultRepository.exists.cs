@@ -49,10 +49,7 @@ sealed partial class DefaultRepository<TEntity> {
 
 		var query = container
 			.GetItemLinqQueryable<TEntity>(
-				requestOptions: CreateQueryOptions(maxItemCount: 1),
-				linqSerializerOptions: new CosmosLinqSerializerOptions {
-					PropertyNamingPolicy = CosmosPropertyNamingPolicy.CamelCase
-				})
+				requestOptions: CreateQueryOptions(maxItemCount: 1))
 			.Where(finalPredicate)
 			.Select(e => 1)  // Only select a scalar value
 			.Take(1);        // Limit to one result

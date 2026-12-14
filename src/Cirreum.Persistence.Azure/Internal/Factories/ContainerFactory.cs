@@ -1,7 +1,6 @@
 namespace Cirreum.Persistence.Internal.Factories;
 
 using Cirreum.Persistence;
-using Cirreum.Persistence.Extensions;
 using Cirreum.Persistence.Internal;
 using Cirreum.Persistence.Internal.Providers;
 using Cirreum.Persistence.Internal.Resolvers;
@@ -37,11 +36,8 @@ internal sealed class ContainerFactory<TEntity>(
 ) : IContainerFactory<TEntity>
 	where TEntity : IEntity {
 
-	private static readonly ContainerProperties ContainerProperties =
-		ContainerPropertiesResolver.GetContainerProperties<TEntity>();
-
-	private static readonly ContainerDefinition Definition =
-		ContainerDefinition.From(ContainerProperties);
+	private static readonly string ContainerId =
+		ContainerNameResolver.GetContainerName<TEntity>();
 
 	private readonly ConcurrentDictionary<string, Lazy<Task<Container>>> _containers =
 		new(StringComparer.Ordinal);
@@ -99,12 +95,18 @@ internal sealed class ContainerFactory<TEntity>(
 			if (!settings.IsAutoResourceCreationEnabled) {
 				return provider
 					.UseClient(client => client.GetDatabase(settings.DatabaseId))
-					.GetContainer(ContainerProperties.Id);
+					.GetContainer(ContainerId);
 			}
+
+			// Derived index and unique-key paths follow the naming policy this instance
+			// serializes with, so the settings are resolved per service key.
+			var containerProperties = ContainerPropertiesResolver.GetContainerProperties<TEntity>(
+				settings.SerializationOptions.MappedNamingPolicy);
+			var definition = ContainerDefinition.From(containerProperties);
 
 			// Container settings are only applied here, on creation, so this is the only mode in
 			// which two entity types declaring different settings for one container can matter.
-			ContainerDefinitionRegistry.Shared.EnsureAgreement(key, typeof(TEntity), Definition);
+			ContainerDefinitionRegistry.Shared.EnsureAgreement(key, typeof(TEntity), definition);
 
 			// Typed rather than var: the call returns DatabaseResponse, and only the implicit
 			// conversion to Database exposes CreateContainerIfNotExistsAsync.
@@ -113,7 +115,7 @@ internal sealed class ContainerFactory<TEntity>(
 				.ConfigureAwait(false);
 
 			var response = await database
-				.CreateContainerIfNotExistsAsync(ContainerProperties)
+				.CreateContainerIfNotExistsAsync(containerProperties)
 				.ConfigureAwait(false);
 
 			// The response distinguishes 201 Created from 200 OK, which is the question a
@@ -124,7 +126,7 @@ internal sealed class ContainerFactory<TEntity>(
 				logger.LogInformation(
 					"Cosmos container {ContainerId} {Outcome} in database {DatabaseId} " +
 					"for entity {EntityType} using service key {ServiceKey}.",
-					ContainerProperties.Id,
+					ContainerId,
 					response.StatusCode == HttpStatusCode.Created ? "created" : "already existed",
 					settings.DatabaseId,
 					entityName,
@@ -136,17 +138,24 @@ internal sealed class ContainerFactory<TEntity>(
 			// information when the setting is only implied by ITimeToLiveEntity.
 			if (response.StatusCode != HttpStatusCode.Created
 				&& response.Resource is { } existing
-				&& existing.DefaultTimeToLive != Definition.DefaultTimeToLive) {
-				logger.Log(
-					Definition.DefaultTimeToLive > 0 ? LogLevel.Warning : LogLevel.Information,
+				&& existing.DefaultTimeToLive != definition.DefaultTimeToLive) {
+				const string logMessage =
 					"Cosmos container {ContainerId} in database {DatabaseId} already exists with time-to-live " +
 					"{ExistingTimeToLive}, but entity {EntityType} declares time-to-live {DeclaredTimeToLive}. " +
-					"Existing containers are not modified; update the container for the declared setting to take effect.",
-					ContainerProperties.Id,
-					settings.DatabaseId,
-					ContainerDefinition.DescribeTimeToLive(existing.DefaultTimeToLive),
-					entityName,
-					ContainerDefinition.DescribeTimeToLive(Definition.DefaultTimeToLive));
+					"Existing containers are not modified; update the container for the declared setting to take effect.";
+				var logLevel = definition.DefaultTimeToLive > 0 ? LogLevel.Warning : LogLevel.Information;
+				if (logger.IsEnabled(logLevel)) {
+					var existingTimeToLive = ContainerDefinition.DescribeTimeToLive(existing.DefaultTimeToLive);
+					var declaredTimeToLive = ContainerDefinition.DescribeTimeToLive(definition.DefaultTimeToLive);
+					logger.Log(
+						logLevel,
+						logMessage,
+						ContainerId,
+						settings.DatabaseId,
+						existingTimeToLive,
+						entityName,
+						declaredTimeToLive);
+				}
 			}
 
 			return response;
@@ -158,7 +167,7 @@ internal sealed class ContainerFactory<TEntity>(
 				"Failed to resolve Cosmos container {ContainerId} in database {DatabaseId} " +
 				"for entity {EntityType} using service key {ServiceKey}. " +
 				"Automatic resource creation enabled: {AutoCreationEnabled}.",
-				ContainerProperties.Id,
+				ContainerId,
 				settings.DatabaseId,
 				entityName,
 				key,

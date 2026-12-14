@@ -90,22 +90,9 @@ sealed class PatchOperationBuilder<TEntity>
 		return this;
 	}
 
-	private string GetPropertyName(PropertyInfo propertyInfo) {
-
-		var attributes = propertyInfo.GetCustomAttributes(true);
-		if (attributes.Length == 0) {
-			return this._namingStrategy.ConvertName(propertyInfo.Name);
-		}
-
-		foreach (var attribute in attributes) {
-			if (attribute is JsonPropertyNameAttribute jsonAttribute) {
-				return jsonAttribute.Name;
-			}
-		}
-
-		return this._namingStrategy.ConvertName(propertyInfo.Name);
-
-	}
+	private string GetPropertyName(PropertyInfo propertyInfo) =>
+		StoredPropertyName.Resolve(propertyInfo, this._namingStrategy)
+			?? this._namingStrategy.ConvertName(propertyInfo.Name);
 
 
 	/// <inheritdoc/>

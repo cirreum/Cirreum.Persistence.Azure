@@ -1,4 +1,4 @@
-﻿namespace Cirreum.Persistence;
+namespace Cirreum.Persistence;
 
 using Cirreum.Exceptions;
 using System.Collections.Generic;
@@ -96,10 +96,7 @@ sealed partial class DefaultRepository<TEntity> {
 
 		var query = container
 			.GetItemLinqQueryable<TEntity>(
-				requestOptions: CreateQueryOptions(),
-				linqSerializerOptions: new CosmosLinqSerializerOptions {
-					PropertyNamingPolicy = CosmosPropertyNamingPolicy.CamelCase
-				})
+				requestOptions: CreateQueryOptions())
 			.Where(finalPredicate);
 
 		this._logger.LogQueryConstructed(query);

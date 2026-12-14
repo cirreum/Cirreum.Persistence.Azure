@@ -1,4 +1,4 @@
-﻿namespace Cirreum.Persistence;
+namespace Cirreum.Persistence;
 
 using Microsoft.Azure.Cosmos.Linq;
 using Microsoft.Extensions.Logging;
@@ -22,10 +22,7 @@ sealed partial class DefaultRepository<TEntity> {
 
 		var query = container
 			.GetItemLinqQueryable<TEntity>(
-				requestOptions: CreateQueryOptions(maxItemCount: 1),
-				linqSerializerOptions: new CosmosLinqSerializerOptions {
-					PropertyNamingPolicy = CosmosPropertyNamingPolicy.CamelCase
-				})
+				requestOptions: CreateQueryOptions(maxItemCount: 1))
 		   .Where(finalPredicate)
 		   .Take(1);
 
@@ -53,10 +50,7 @@ sealed partial class DefaultRepository<TEntity> {
 		var query =
 			container
 				.GetItemLinqQueryable<TEntity>(
-					requestOptions: CreateQueryOptions(),
-					linqSerializerOptions: new CosmosLinqSerializerOptions {
-						PropertyNamingPolicy = CosmosPropertyNamingPolicy.CamelCase
-					})
+					requestOptions: CreateQueryOptions())
 				.Where(finalPredicate);
 
 		this._logger.LogQueryConstructed(query);
@@ -127,10 +121,7 @@ sealed partial class DefaultRepository<TEntity> {
 		var itemsReturned = 0;
 		var query = container
 			.GetItemLinqQueryable<TEntity>(
-				requestOptions: CreateQueryOptions(maxItemCount: maxResults ?? -1),
-				linqSerializerOptions: new CosmosLinqSerializerOptions {
-					PropertyNamingPolicy = CosmosPropertyNamingPolicy.CamelCase
-				}
+				requestOptions: CreateQueryOptions(maxItemCount: maxResults ?? -1)
 			)
 			.Where(finalPredicate);
 

@@ -7,16 +7,13 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<FrameworkReference Include="Microsoft.AspNetCore.App" />
-	</ItemGroup>
-
-	<ItemGroup>
 		<PackageReference Include="Azure.Identity" Version="1.21.0" />
 		<PackageReference Include="Cirreum.Persistence.NoSql" Version="1.1.0" />
-		<PackageReference Include="Microsoft.Azure.Cosmos" Version="3.64.0" />
+		<PackageReference Include="Microsoft.Azure.Cosmos" Version="3.65.0" />
+		<PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
 		<PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-		<PackageReference Include="Cirreum.Domain" Version="5.2.0" />
-		<PackageReference Include="Cirreum.ServiceProvider" Version="1.1.5" />
+		<PackageReference Include="Cirreum.Domain" Version="5.2.1" />
+		<PackageReference Include="Cirreum.ServiceProvider" Version="1.1.6" />
 	</ItemGroup>
 
 	<!-- InternalsVisibleTo: Local Development Only -->

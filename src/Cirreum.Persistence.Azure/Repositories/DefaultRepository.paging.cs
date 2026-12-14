@@ -20,10 +20,7 @@ sealed partial class DefaultRepository<TEntity> {
 		var query = container
 			.GetItemLinqQueryable<TEntity>(
 				requestOptions: CreateQueryOptions(maxItemCount: pageSize),
-				continuationToken: cursor,
-				linqSerializerOptions: new CosmosLinqSerializerOptions {
-					PropertyNamingPolicy = CosmosPropertyNamingPolicy.CamelCase
-				})
+				continuationToken: cursor)
 			.Where(finalPredicate);
 
 		this._logger.LogQueryConstructed(query);
@@ -51,10 +48,7 @@ sealed partial class DefaultRepository<TEntity> {
 
 		var query = container
 			.GetItemLinqQueryable<TEntity>(
-				requestOptions: CreateQueryOptions(maxItemCount: pageSize),
-				linqSerializerOptions: new() {
-					PropertyNamingPolicy = CosmosPropertyNamingPolicy.CamelCase
-				})
+				requestOptions: CreateQueryOptions(maxItemCount: pageSize))
 			.Where(finalPredicate);
 
 		// Get total count
@@ -94,10 +88,7 @@ sealed partial class DefaultRepository<TEntity> {
 
 		var query = container
 			.GetItemLinqQueryable<TEntity>(
-				requestOptions: CreateQueryOptions(maxItemCount: fetchCount),
-				linqSerializerOptions: new() {
-					PropertyNamingPolicy = CosmosPropertyNamingPolicy.CamelCase
-				})
+				requestOptions: CreateQueryOptions(maxItemCount: fetchCount))
 			.Where(finalPredicate)
 			.Take(fetchCount);
 

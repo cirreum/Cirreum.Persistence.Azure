@@ -1,4 +1,4 @@
-﻿namespace Cirreum.Persistence;
+namespace Cirreum.Persistence;
 
 using Cirreum.Exceptions;
 using System;
@@ -105,8 +105,9 @@ sealed partial class DefaultRepository<TEntity> {
 
 			if (typeof(IAuditableEntity).IsAssignableFrom(typeof(TEntity))) {
 				var user = await this._userAccessor.GetUserState();
-				patchOperationBuilder.SetByPath(nameof(IAuditableEntity.ModifiedBy).Camelize(), user.Name);
-				patchOperationBuilder.SetByPath(nameof(IAuditableEntity.ModifiedInTimeZone).Camelize(), this._datetimeService.LocalTimeZoneId);
+				var namingPolicy = this._settings.SerializationOptions.MappedNamingPolicy;
+				patchOperationBuilder.SetByPath(StoredPropertyName.Resolve(typeof(TEntity), nameof(IAuditableEntity.ModifiedBy), namingPolicy), user.Name);
+				patchOperationBuilder.SetByPath(StoredPropertyName.Resolve(typeof(TEntity), nameof(IAuditableEntity.ModifiedInTimeZone), namingPolicy), this._datetimeService.LocalTimeZoneId);
 			}
 
 			await container.PatchItemAsync<TEntity>(

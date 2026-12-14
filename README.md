@@ -276,6 +276,51 @@ public record SmsMessage : MessageEntity { }
 public record EmailMessage : MessageEntity { }
 ```
 
+## Reading Container Definitions
+
+`CosmosContainerDefinition` reports the container settings an entity type declares. It needs no Cosmos connection and no service registration, and it is what a container is created from when `IsAutoResourceCreationEnabled` is `true`. Use it to generate infrastructure (Bicep, ARM) for accounts where the application does not create its own containers.
+
+```csharp
+// One entity type
+var definition = CosmosContainerDefinition.Get<Order>();
+
+// One definition per container, across an assembly or a set of types.
+// Throws if two entities declare different settings for the same container.
+var containers = CosmosContainerDefinition.GetAll(typeof(Order).Assembly);
+
+// For an instance that does not serialize in camel case, pass its naming policy
+var snake = CosmosContainerDefinition.GetAll(JsonNamingPolicy.SnakeCaseLower, typeof(Order).Assembly);
+
+foreach (var container in containers) {
+    JsonObject resource = container.ToArmResource();
+}
+```
+
+| Member | Meaning |
+|--------|---------|
+| `ContainerId`, `PartitionKeyPath`, `PartitionKeyVersion` | The container id and its partition key |
+| `UniqueKeys` | Each unique key as its list of paths; empty when none is declared |
+| `IndexingPolicy` | The declared policy; `null` when none is declared and the Cosmos default applies |
+| `TimeToLive` | `Off`, `Enabled` (no container default), or `EnabledWithDefault` with `DefaultSeconds` |
+| `EntityTypes` | The entity types the definition was resolved from |
+| `ToContainerProperties()` | The Cosmos SDK `ContainerProperties` |
+| `ToArmResource()` | The `resource` object of a `Microsoft.DocumentDB/databaseAccounts/sqlDatabases/containers` resource; undeclared settings are omitted |
+
+Paths derived from a property name use the name the property is stored under: `[JsonPropertyName]` when present, otherwise the naming policy (camel case unless one is passed). At runtime the container is created with the instance's configured `NamingPolicy`; pass the same policy here when it is not camel case.
+
+## Querying
+
+A LINQ query names each property as it is stored: `[JsonPropertyName]` when present, otherwise the instance's `NamingPolicy`. Write predicates against the C# properties; `x.Etag` is translated to `_etag` and `x.ModifiedOnRaw` to `_ts`.
+
+A property that is never stored (`[JsonIgnore]`) cannot be queried, and a query that refers to one throws `InvalidOperationException`. `ModifiedOn` is such a property: it is computed from `_ts`. Filter on `ModifiedOnRaw`, which is Unix time in seconds:
+
+```csharp
+var since = DateTimeOffset.UtcNow.AddDays(-7).ToUnixTimeSeconds();
+var recent = await repository.QueryAsync(x => x.ModifiedOnRaw > since);
+```
+
+`CreatedOn` is stored and can be queried directly. A path or query written by hand (`SetByPath`, an explicit attribute path) uses the stored names.
+
 ## Soft Delete
 
 Entities that implement `IDeletableEntity` participate in soft-delete semantics. The `softDelete` parameter on `DeleteAsync` defaults to `true` — destructive hard-delete requires explicit opt-in:

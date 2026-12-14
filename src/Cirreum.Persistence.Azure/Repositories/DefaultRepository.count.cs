@@ -12,10 +12,7 @@ sealed partial class DefaultRepository<TEntity> {
 		var finalPredicate = CombineFilters(null, includeDeleted);
 
 		var query = container.GetItemLinqQueryable<TEntity>(
-			requestOptions: CreateQueryOptions(),
-			linqSerializerOptions: new CosmosLinqSerializerOptions {
-				PropertyNamingPolicy = CosmosPropertyNamingPolicy.CamelCase
-			})
+			requestOptions: CreateQueryOptions())
 			.Where(finalPredicate);
 
 		this._logger.LogQueryConstructed<TEntity>($"Count: {query}");
@@ -39,10 +36,7 @@ sealed partial class DefaultRepository<TEntity> {
 		var finalPredicate = CombineFilters(predicate, includeDeleted);
 
 		var query = container.GetItemLinqQueryable<TEntity>(
-			requestOptions: CreateQueryOptions(),
-			linqSerializerOptions: new CosmosLinqSerializerOptions {
-				PropertyNamingPolicy = CosmosPropertyNamingPolicy.CamelCase
-			})
+			requestOptions: CreateQueryOptions())
 			.Where(finalPredicate);
 
 		this._logger.LogQueryConstructed<TEntity>($"Count: {query}");
