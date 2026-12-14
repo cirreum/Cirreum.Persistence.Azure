@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.2.0] - 2026-12-14
+
 ### Added
 
 - `CosmosContainerDefinition` reports the container settings an entity type declares, with
