@@ -68,7 +68,14 @@ internal sealed record ContainerDefinition(
 			return "";
 		}
 
-		var included = Join(policy.IncludedPaths.Select(p => p.Path), ",");
+		// A policy that does not state the root path includes it, so the default policy and
+		// one that names the root path describe the same container.
+		IEnumerable<string> includedPaths = policy.IncludedPaths.Select(p => p.Path);
+		if (!IndexingPolicyResolver.StatesRootPath(policy)) {
+			includedPaths = includedPaths.Append(IndexingPolicyResolver.RootPath);
+		}
+
+		var included = Join(includedPaths, ",");
 		var excluded = Join(policy.ExcludedPaths.Select(p => p.Path), ",");
 
 		// Order within a composite index is significant; order between indexes is not.

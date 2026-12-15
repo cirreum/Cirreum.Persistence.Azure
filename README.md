@@ -228,13 +228,19 @@ public record TaskItem : Entity {
 }
 ```
 
-The resolver automatically derives JSON paths from `[JsonPropertyName]` attributes or camelCase property names. Entities without `[IndexingPolicy]` use the Cosmos DB default policy (auto-index all paths).
+The resolver automatically derives JSON paths from `[JsonPropertyName]` attributes or camelCase property names. An entity that declares no index attribute at all uses the Cosmos DB default policy (auto-index all paths).
+
+`[IndexingPolicy]` is optional. An entity that declares `[IncludedPath]`, `[ExcludedPath]`, `[CompositeIndex]` or `[SpatialIndex]` without it gets a consistent, automatic policy carrying what it declared; add `[IndexingPolicy]` to choose another mode or to turn automatic indexing off.
+
+Cosmos requires a policy to include or exclude the root path (`/*`). A policy that does neither includes it, so a policy with only composite indexes still indexes every property. To index only chosen properties, declare `[ExcludedPath("/*")]` as in the example above.
+
+Entities that share a container must resolve to the same policy. One that declares indexes and one that declares none disagree.
 
 ### Supported Attributes
 
 | Attribute | Target | Description |
 |-----------|--------|-------------|
-| `[IndexingPolicy]` | Class | Sets indexing mode (`Consistent`, `Lazy`, `None`) and `Automatic` flag |
+| `[IndexingPolicy]` | Class | Sets indexing mode (`Consistent`, `Lazy`, `None`) and `Automatic` flag; optional when the defaults (`Consistent`, automatic) are wanted |
 | `[IncludedPath]` | Property | Includes the property path in indexing (auto-derives `/{name}/?`) |
 | `[ExcludedPath]` | Class | Excludes a path from indexing (supports wildcards) |
 | `[CompositeIndex]` | Property | Groups properties into composite indexes by name, ordered by position |
@@ -300,7 +306,7 @@ foreach (var container in containers) {
 |--------|---------|
 | `ContainerId`, `PartitionKeyPath`, `PartitionKeyVersion` | The container id and its partition key |
 | `UniqueKeys` | Each unique key as its list of paths; empty when none is declared |
-| `IndexingPolicy` | The declared policy; `null` when none is declared and the Cosmos default applies |
+| `IndexingPolicy` | The declared policy; `null` when the entity declares no index attribute and the Cosmos default applies |
 | `TimeToLive` | `Off`, `Enabled` (no container default), or `EnabledWithDefault` with `DefaultSeconds` |
 | `EntityTypes` | The entity types the definition was resolved from |
 | `ToContainerProperties()` | The Cosmos SDK `ContainerProperties` |

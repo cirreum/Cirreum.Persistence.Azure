@@ -39,8 +39,8 @@ public sealed record CosmosContainerDefinition {
 	public required IReadOnlyList<IReadOnlyList<string>> UniqueKeys { get; init; }
 
 	/// <summary>
-	/// Gets the indexing policy; <see langword="null"/> when the entity type declares none
-	/// and the Cosmos default applies.
+	/// Gets the indexing policy; <see langword="null"/> when the entity type declares no
+	/// index attribute and the Cosmos default applies.
 	/// </summary>
 	public required CosmosIndexingPolicy? IndexingPolicy { get; init; }
 

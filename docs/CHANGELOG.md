@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `[IndexingPolicy]` is optional. An entity that declares `[IncludedPath]`, `[ExcludedPath]`,
+  `[CompositeIndex]` or `[SpatialIndex]` without it resolves to a consistent, automatic
+  indexing policy carrying what it declared. Before, those attributes were ignored and the
+  entity had no policy. `[IndexingPolicy]` remains the way to choose a mode or turn automatic
+  indexing off.
+- A resolved indexing policy that neither includes nor excludes the root path (`/*`) now
+  includes it, in `CosmosContainerDefinition`, in `ToArmResource()` and in the properties a
+  container is created with. A policy with `IndexingMode.None` is unchanged.
+- Existing containers are not modified. A newly created container, and a deployment from
+  `ToArmResource()`, receives the declared indexes.
+- Entities that share a container are compared on the resolved policy. An entity whose index
+  attributes were ignored before can now disagree with a sibling that declares none, which is
+  reported as a conflict by `CosmosContainerDefinition.GetAll` and when the container is
+  first used. An explicit default policy and no policy still agree.
 ## [4.2.0] - 2026-12-14
 
 ### Added

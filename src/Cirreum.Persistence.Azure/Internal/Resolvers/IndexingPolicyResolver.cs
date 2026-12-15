@@ -16,13 +16,13 @@ internal static class IndexingPolicyResolver {
 
 		var policyAttribute = itemType.GetCustomAttribute<IndexingPolicyAttribute>();
 
-		if (policyAttribute is null) {
-			return null;
-		}
-
+		// An entity that declares paths or indexes and no [IndexingPolicy] declares a
+		// consistent, automatic policy carrying them.
 		var policy = new IndexingPolicy {
-			IndexingMode = MapIndexingMode(policyAttribute.Mode),
-			Automatic = policyAttribute.Automatic
+			IndexingMode = policyAttribute is null
+				? IndexingMode.Consistent
+				: MapIndexingMode(policyAttribute.Mode),
+			Automatic = policyAttribute?.Automatic ?? true
 		};
 
 		ResolveExcludedPaths(itemType, policy);
@@ -30,8 +30,36 @@ internal static class IndexingPolicyResolver {
 		ResolveCompositeIndexes(itemType, policy, namingPolicy);
 		ResolveSpatialIndexes(itemType, policy, namingPolicy);
 
+		if (policyAttribute is null && !DeclaresAnything(policy)) {
+			return null;
+		}
+
+		if (!StatesRootPath(policy)) {
+			policy.IncludedPaths.Add(new IncludedPath { Path = RootPath });
+		}
+
 		return policy;
 	}
+
+	/// <summary>
+	/// The path that covers every property of an item.
+	/// </summary>
+	internal const string RootPath = "/*";
+
+	/// <summary>
+	/// Determines whether <paramref name="policy"/> says what happens to the root path. A
+	/// policy that indexes nothing has no root path to state.
+	/// </summary>
+	internal static bool StatesRootPath(IndexingPolicy policy) =>
+		policy.IndexingMode == IndexingMode.None
+		|| policy.IncludedPaths.Any(p => p.Path == RootPath)
+		|| policy.ExcludedPaths.Any(p => p.Path == RootPath);
+
+	private static bool DeclaresAnything(IndexingPolicy policy) =>
+		policy.IncludedPaths.Count > 0
+		|| policy.ExcludedPaths.Count > 0
+		|| policy.CompositeIndexes.Count > 0
+		|| policy.SpatialIndexes.Count > 0;
 
 	private static void ResolveExcludedPaths(Type itemType, IndexingPolicy policy) {
 

@@ -62,7 +62,9 @@ dotnet restore
 **Indexing Policy Resolution:**
 - `IndexingPolicyResolver` reads `[IndexingPolicy]`, `[IncludedPath]`, `[ExcludedPath]`, `[CompositeIndex]`, and `[SpatialIndex]` attributes from entity types
 - Builds a `Microsoft.Azure.Cosmos.IndexingPolicy` object used during container auto-creation
-- Returns `null` when no `[IndexingPolicy]` attribute is present (Cosmos defaults apply)
+- `[IndexingPolicy]` is optional: any other index attribute implies a consistent, automatic policy
+- Adds the root path (`/*`) to the included paths when the policy neither includes nor excludes it (not for `IndexingMode.None`)
+- Returns `null` only when the entity declares no index attribute at all (Cosmos defaults apply)
 - Path auto-derivation: explicit path on attribute → `[JsonPropertyName]` → camelCase via `Camelize()`
 - Composite indexes are grouped by `GroupName` and ordered by `Position`
 
