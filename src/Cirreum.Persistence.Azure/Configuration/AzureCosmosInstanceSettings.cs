@@ -76,10 +76,9 @@ public sealed class AzureCosmosInstanceSettings
 
 	/// <summary>
 	/// Gets or sets whether to optimize bandwidth.
-	/// When false, the <see cref="ItemRequestOptions.EnableContentResponseOnWrite"/> is set to false and only
-	/// headers and status code in the Cosmos DB response for write item operation like Create, Upsert,
-	/// Patch and Replace. This reduces networking and CPU load by not sending the resource back over the
-	/// network and serializing it on the client.
+	/// When true, <see cref="ItemRequestOptions.EnableContentResponseOnWrite"/> is set to false, so Cosmos DB
+	/// answers a create, upsert or replace with headers and a status code only. A write then returns the entity
+	/// it was given, with the new ETag. When false, it returns the stored entity that Cosmos DB sends back.
 	/// </summary>
 	/// <remarks>
 	/// Defaults to <see langword="true"/> - see: <see href="https://devblogs.microsoft.com/cosmosdb/enable-content-response-on-write"/>

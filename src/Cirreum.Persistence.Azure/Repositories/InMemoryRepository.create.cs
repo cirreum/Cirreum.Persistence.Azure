@@ -52,7 +52,7 @@ sealed partial class InMemoryRepository<TEntity> {
 			.FirstOrDefault(i => i.Id == value.Id && i.PartitionKey == value.PartitionKey);
 
 		if (oldItem is not null) {
-			throw InMemoryRepository<TEntity>.Conflict();
+			throw Conflict(value.Id);
 		}
 
 		var serializedValue = InMemoryRepository<TEntity>.SerializeItem(value, Guid.NewGuid().ToString(), CurrentTs);

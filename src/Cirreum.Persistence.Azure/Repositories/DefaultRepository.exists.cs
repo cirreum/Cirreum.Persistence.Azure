@@ -56,9 +56,9 @@ sealed partial class DefaultRepository<TEntity> {
 
 
 		using var iterator = query.ToFeedIterator();
-		var response = await iterator.ReadNextAsync(cancellationToken).ConfigureAwait(false);
+		var (found, _, _) = await iterator.ReadFirstAsync(cancellationToken).ConfigureAwait(false);
 
-		return response.Count != 0;
+		return found;
 
 	}
 

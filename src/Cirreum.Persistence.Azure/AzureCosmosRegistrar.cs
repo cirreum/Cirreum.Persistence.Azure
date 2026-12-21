@@ -42,8 +42,6 @@ public sealed class AzureCosmosRegistrar() :
 		// Add common registrations...
 		services.AddHttpClient();
 		services.AddMemoryCache();
-		services.AddSingleton(typeof(IContainerFactory<>), typeof(ContainerFactory<>));
-		services.AddSingleton<ICosmosQueryableProcessor, DefaultCosmosQueryableProcessor>();
 
 		// Continue with normal registration...
 		base.Register(providerSettings, services, configuration);

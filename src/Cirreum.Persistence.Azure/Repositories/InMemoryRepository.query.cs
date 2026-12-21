@@ -58,7 +58,7 @@ sealed partial class InMemoryRepository<TEntity> {
 
 	public ValueTask<IReadOnlyList<TEntity>> QueryAsync(
 		string parametereizedQuery,
-		IEnumerable<KeyValuePair<string, string>> parameters,
+		IEnumerable<KeyValuePair<string, object?>> parameters,
 		CancellationToken cancellationToken = default) {
 		throw new NotImplementedException();
 	}

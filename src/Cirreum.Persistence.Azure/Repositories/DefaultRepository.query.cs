@@ -29,11 +29,11 @@ sealed partial class DefaultRepository<TEntity> {
 		_logger.LogQueryConstructed<TEntity>($"FirstOrNull: {query}");
 
 		using var iterator = query.ToFeedIterator();
-		var response = await iterator.ReadNextAsync(cancellationToken).ConfigureAwait(false);
+		var (_, item, charge) = await iterator.ReadFirstAsync(cancellationToken).ConfigureAwait(false);
 
-		_logger.LogQueryExecuted(query, response.RequestCharge);
+		_logger.LogQueryExecuted(query, charge);
 
-		return response.Resource.FirstOrDefault();
+		return item;
 
 	}
 
@@ -85,7 +85,7 @@ sealed partial class DefaultRepository<TEntity> {
 
 	public async ValueTask<IReadOnlyList<TEntity>> QueryAsync(
 		string parameterizedQuery,
-		IEnumerable<KeyValuePair<string, string>> parameters,
+		IEnumerable<KeyValuePair<string, object?>> parameters,
 		CancellationToken cancellationToken = default) {
 
 		ArgumentException.ThrowIfNullOrWhiteSpace(parameterizedQuery);

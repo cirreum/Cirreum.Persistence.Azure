@@ -32,7 +32,7 @@ sealed partial class InMemoryRepository<TEntity> {
 
 		// Hard delete
 		if (!InMemoryStorage.GetDictionary<TEntity>().TryRemove(value.Id, out _)) {
-			throw InMemoryRepository<TEntity>.NotFound();
+			throw NotFound(value.Id);
 		}
 
 		return value;
@@ -57,14 +57,14 @@ sealed partial class InMemoryRepository<TEntity> {
 			var item = InMemoryStorage.GetValues<TEntity>()
 				.Select(this.DeserializeItem)
 				.FirstOrDefault(i => i.Id == id && new PartitionKey(i.PartitionKey) == pk)
-				?? throw InMemoryRepository<TEntity>.NotFound();
+				?? throw NotFound(id);
 
 			return this.DeleteAsync(item, cancellationToken, true);
 		}
 
 		// Hard delete
 		if (!InMemoryStorage.GetDictionary<TEntity>().TryRemove(id, out var serializedItem)) {
-			throw InMemoryRepository<TEntity>.NotFound();
+			throw NotFound(id);
 		}
 
 		return ValueTask.FromResult(this.DeserializeItem(serializedItem));

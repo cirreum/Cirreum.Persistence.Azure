@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is **Cirreum.Persistence.Azure**, a persistence library using Azure Cosmos DB for NoSQL, built on .NET 10.0. It's part of the Cirreum Foundation Framework and provides a repository pattern implementation for Azure Cosmos DB operations.
+This is **Cirreum.Persistence.Azure**, a persistence library using Azure Cosmos DB for NoSQL, built on .NET 11.0. It's part of the Cirreum Foundation Framework and provides a repository pattern implementation for Azure Cosmos DB operations.
 
 ## Development Commands
 
@@ -16,9 +16,9 @@ dotnet build --configuration Release
 
 ### Running Tests
 ```bash
-# Search for test projects first - none found in current structure
-# Tests may be in a separate solution or repository
+dotnet test tests/Cirreum.Persistence.Azure.Tests.slnx
 ```
+`RepositoryHarness<TEntity>` builds a `DefaultRepository` over a substituted Cosmos `Container`.
 
 ### Package Management
 ```bash
@@ -49,7 +49,7 @@ dotnet restore
 - `AzureCosmosSettings` - Root configuration settings
 - `AzureCosmosInstanceSettings` - Per-instance configuration
 - `AzureCosmosItemConfiguration` - Entity-specific configuration
-- Settings are managed via `InstanceSettingsRegistry`
+- Each instance's settings are a keyed singleton in the host's services (service key = instance key)
 
 **Internal Architecture:**
 - `Factories/` - Container and client factory abstractions
@@ -95,11 +95,11 @@ dotnet restore
 - **Core Frameworks:** Microsoft.AspNetCore.App, Microsoft.Azure.Cosmos
 - **Cirreum Libraries:** Cirreum.Core, Cirreum.Persistence, Cirreum.ServiceProvider
 - **Identity:** Azure.Identity for authentication
-- **Serialization:** Newtonsoft.Json (legacy), System.Text.Json (internal serializer)
+- **Serialization:** System.Text.Json. Newtonsoft.Json is referenced only because the Cosmos SDK requires a direct reference
 
 ## Build Configuration
 
-- **Target Framework:** .NET 10.0
+- **Target Framework:** .NET 11.0
 - **Language Version:** Latest C#
 - **Nullable:** Enabled
 - **Implicit Usings:** Enabled

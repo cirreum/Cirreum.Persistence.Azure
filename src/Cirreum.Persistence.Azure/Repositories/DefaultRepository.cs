@@ -32,6 +32,7 @@ sealed partial class DefaultRepository<TEntity>
 	/// Keyed Constructor.
 	/// </summary>
 	/// <param name="key">The service key this instance was resolved from.</param>
+	/// <param name="services">The host's services, which hold the instance settings.</param>
 	/// <param name="containerProvider"></param>
 	/// <param name="logger"></param>
 	/// <param name="queryableProcessor"></param>
@@ -39,37 +40,73 @@ sealed partial class DefaultRepository<TEntity>
 	/// <param name="datetimeService"></param>
 	public DefaultRepository(
 		[ServiceKey] string key,
+		IServiceProvider services,
 		IContainerFactory<TEntity> containerProvider,
 		ICosmosQueryableProcessor queryableProcessor,
 		ILogger<DefaultRepository<TEntity>> logger,
 		IUserStateAccessor userAccessor,
-		IDateTimeClock datetimeService) =>
-		(this._serviceKey, this._settings, this._containerProvider, this._logger, this._queryableProcessor, this._userAccessor, this._datetimeService) =
-		(key, InstanceSettingsRegistry.GetSettings(key), containerProvider, logger, queryableProcessor, userAccessor, datetimeService);
+		IDateTimeClock datetimeService) :
+		this(key, services.GetRequiredKeyedService<AzureCosmosInstanceSettings>(key),
+			containerProvider, queryableProcessor, logger, userAccessor, datetimeService) {
+	}
 
 	/// <summary>
 	/// Default Constructor.
 	/// </summary>
+	/// <param name="services">The host's services, which hold the instance settings.</param>
 	/// <param name="containerProvider"></param>
 	/// <param name="logger"></param>
 	/// <param name="queryableProcessor"></param>
 	/// <param name="userAccessor"></param>
 	/// <param name="datetimeService"></param>
 	public DefaultRepository(
+		IServiceProvider services,
+		IContainerFactory<TEntity> containerProvider,
+		ICosmosQueryableProcessor queryableProcessor,
+		ILogger<DefaultRepository<TEntity>> logger,
+		IUserStateAccessor userAccessor,
+		IDateTimeClock datetimeService) :
+		this(ServiceProviderSettings.DefaultKey, services, containerProvider, queryableProcessor, logger, userAccessor, datetimeService) {
+	}
+
+	// The settings come from the host's own service collection, so two hosts in one process keep their own.
+	internal DefaultRepository(
+		string key,
+		AzureCosmosInstanceSettings settings,
 		IContainerFactory<TEntity> containerProvider,
 		ICosmosQueryableProcessor queryableProcessor,
 		ILogger<DefaultRepository<TEntity>> logger,
 		IUserStateAccessor userAccessor,
 		IDateTimeClock datetimeService) =>
 		(this._serviceKey, this._settings, this._containerProvider, this._logger, this._queryableProcessor, this._userAccessor, this._datetimeService) =
-		(ServiceProviderSettings.DefaultKey, InstanceSettingsRegistry.GetSettings(ServiceProviderSettings.DefaultKey), containerProvider, logger, queryableProcessor, userAccessor, datetimeService);
+		(key, settings, containerProvider, logger, queryableProcessor, userAccessor, datetimeService);
+
+	/// <summary>The settings of the instance this repository belongs to.</summary>
+	internal AzureCosmosInstanceSettings Settings => this._settings;
 
 	const char IdPKSeparator = '\u03B6';
 	private static string GenerateItemId(IEntity entity) {
 		if (entity.PartitionKey == entity.Id) {
 			return entity.Id;
 		}
-		return string.Concat(entity.Id, IdPKSeparator, entity.PartitionKey);
+		// An id that already carries the partition key (a create tried again) is left as it is.
+		var suffix = string.Concat(IdPKSeparator, entity.PartitionKey);
+		if (entity.Id.EndsWith(suffix, StringComparison.Ordinal)) {
+			return entity.Id;
+		}
+		return string.Concat(entity.Id, suffix);
+	}
+
+	// The entity a write returns. With OptimizeBandwidth Cosmos DB sends no content back, so the entity
+	// given is returned with the ETag the write assigned; otherwise the stored entity is returned.
+	private static TEntity Written(TEntity value, ItemResponse<TEntity> response, bool optimizeBandwidth) {
+		if (!optimizeBandwidth) {
+			return response.Resource;
+		}
+		if (value is IEtagEntity etagEntity && response.ETag is { Length: > 0 } etag) {
+			etagEntity.Etag = etag;
+		}
+		return value;
 	}
 	private static PartitionKey ResolvePartitionKey(string entityId) {
 		var separatorIndex = entityId.IndexOf(IdPKSeparator);

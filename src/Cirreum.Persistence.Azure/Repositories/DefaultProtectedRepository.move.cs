@@ -86,7 +86,7 @@ sealed partial class DefaultProtectedRepository<TEntity> {
 		// The property name matches the instance's configured serializer.
 		var descendants = await this._repository.QueryAsync(
 			$"SELECT * FROM c WHERE ARRAY_CONTAINS(c.{this.AncestorsJsonName}, @entityId)",
-			[new KeyValuePair<string, string>("@entityId", movedEntityResourceId)],
+			[new KeyValuePair<string, object?>("@entityId", movedEntityResourceId)],
 			cancellationToken)
 			.ConfigureAwait(false);
 

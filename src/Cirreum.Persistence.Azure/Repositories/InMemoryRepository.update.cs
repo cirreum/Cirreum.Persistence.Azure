@@ -5,7 +5,7 @@ sealed partial class InMemoryRepository<TEntity> {
 	public ValueTask<TEntity> UpdateAsync(
 		TEntity value,
 		CancellationToken cancellationToken = default) =>
-		this.UpdateAsync(value, true, cancellationToken);
+		this.UpdateAsync(value, false, cancellationToken);
 
 	public ValueTask<TEntity> UpdateAsync(
 		TEntity value,
@@ -44,20 +44,19 @@ sealed partial class InMemoryRepository<TEntity> {
 
 		switch (item) {
 			case null:
-				throw NotFound();
+				throw NotFound(id);
 			case IEtagEntity etagEntity when
 				etag != default &&
 				!string.IsNullOrWhiteSpace(etag) &&
 				etagEntity.Etag != etag:
-				throw MismatchedEtags();
+				throw MismatchedEtags(id);
 		}
 
 		PatchOperationBuilder<TEntity> patchOperationBuilder = new();
 
 		builder(patchOperationBuilder);
 
-		foreach (var internalPatchOperation in
-				 patchOperationBuilder._rawPatchOperations.Where(ipo => ipo.Type is PatchOperationType.Replace or PatchOperationType.Set)) {
+		foreach (var internalPatchOperation in patchOperationBuilder._rawPatchOperations) {
 
 			// Expression-based operations carry the PropertyInfo; path-based operations
 			// (SetByPath/ReplaceByPath) carry the JSON path and resolve back to the property
@@ -70,8 +69,12 @@ sealed partial class InMemoryRepository<TEntity> {
 				continue;
 			}
 
-			var value = CoerceValue(internalPatchOperation.NewValue, property.PropertyType);
-			property.SetValue(item, value);
+			var value = internalPatchOperation.Type switch {
+				PatchOperationType.Remove => null,
+				PatchOperationType.Increment => Increment(property.GetValue(item), internalPatchOperation.NewValue),
+				_ => internalPatchOperation.NewValue
+			};
+			property.SetValue(item, CoerceValue(value, property.PropertyType));
 		}
 
 
@@ -106,6 +109,17 @@ sealed partial class InMemoryRepository<TEntity> {
 		return Array.Find(properties, p => string.Equals(p.Name, jsonName, StringComparison.OrdinalIgnoreCase));
 	}
 
+	// Adds the increment to the current value, in the type of the current value.
+	private static object? Increment(object? current, object? by) {
+		if (by is null) {
+			return current;
+		}
+		if (by is double || current is double or float or decimal) {
+			return Convert.ToDouble(current ?? 0) + Convert.ToDouble(by);
+		}
+		return Convert.ToInt64(current ?? 0) + Convert.ToInt64(by);
+	}
+
 	/// <summary>
 	/// Best-effort conversion of a patch value to the target property type so common shapes
 	/// (e.g. <c>List&lt;string&gt;</c> into <c>IReadOnlyList&lt;string&gt;</c>) assign cleanly.
@@ -138,7 +152,7 @@ sealed partial class InMemoryRepository<TEntity> {
 			if (InMemoryStorage.GetDictionary<TEntity>().TryGetValue(value.Id, out var foundValue)) {
 				// Compare ETags if the existing item has one
 				if (this.DeserializeItem(foundValue) is IEtagEntity existingItemWithEtag && valueWithEtag.Etag != existingItemWithEtag.Etag) {
-					MismatchedEtags();
+					throw MismatchedEtags(value.Id);
 				}
 			}
 		}
@@ -163,7 +177,7 @@ sealed partial class InMemoryRepository<TEntity> {
 		var item = InMemoryStorage.GetValues<TEntity>()
 			.Select(this.DeserializeItem)
 			.FirstOrDefault(i => i.Id == id && new PartitionKey(i.PartitionKey) == pk)
-			?? throw InMemoryRepository<TEntity>.NotFound();
+			?? throw NotFound(id);
 
 		if (item is not IRestorableEntity restorable) {
 			throw new InvalidOperationException($"Entity type {typeof(TEntity).Name} does not support restore operations");

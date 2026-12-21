@@ -1,8 +1,8 @@
 namespace Cirreum.Persistence;
 
+using Cirreum.Exceptions;
 using Cirreum.Security;
 using System;
-using System.Net;
 using System.Runtime.CompilerServices;
 
 sealed partial class InMemoryRepository<TEntity>(
@@ -15,9 +15,10 @@ sealed partial class InMemoryRepository<TEntity>(
 	private readonly IUserStateAccessor _userAccessor = userAccessor;
 	private readonly IDateTimeClock _datetimeService = datetimeService;
 
-	private static CosmosException NotFound() => new CosmosException(string.Empty, HttpStatusCode.NotFound, 0, string.Empty, 0);
-	private static CosmosException Conflict() => new CosmosException(string.Empty, HttpStatusCode.Conflict, 0, string.Empty, 0);
-	private static CosmosException MismatchedEtags() => new CosmosException(string.Empty, HttpStatusCode.PreconditionFailed, 0, string.Empty, 0);
+	// The exceptions the Cosmos repository throws, so code tested against this one sees the same.
+	private static NotFoundException NotFound(string id) => new(id);
+	private static AlreadyExistsException Conflict(string id) => new($"Item {id} already exists.");
+	private static ConcurrencyException MismatchedEtags(string id) => new(id);
 
 	const char IdPKSeparator = '\u03B6';
 	private static string GenerateItemId(IEntity entity) {

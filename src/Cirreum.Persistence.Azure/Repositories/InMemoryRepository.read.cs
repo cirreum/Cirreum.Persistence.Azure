@@ -12,13 +12,13 @@ sealed partial class InMemoryRepository<TEntity> {
 		var item = InMemoryStorage.GetValues<TEntity>()
 			.Select(this.DeserializeItem)
 			.FirstOrDefault(i => i.Id == id && new PartitionKey(i.PartitionKey) == partitionKey)
-			?? throw InMemoryRepository<TEntity>.NotFound();
+			?? throw NotFound(id);
 
 		if (!includeDeleted
 			&& typeof(IDeletableEntity).IsAssignableFrom(typeof(TEntity))
 			&& item is IDeletableEntity deletable
 			&& deletable.IsDeleted) {
-			throw InMemoryRepository<TEntity>.NotFound();
+			throw NotFound(id);
 		}
 
 		return new ValueTask<TEntity>(item);

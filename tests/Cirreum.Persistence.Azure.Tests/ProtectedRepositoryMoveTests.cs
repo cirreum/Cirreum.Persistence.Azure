@@ -74,7 +74,7 @@ public class ProtectedRepositoryMoveTests {
 		inner.GetAsync("folder-Y", Arg.Any<CancellationToken>()).Returns(newParent);
 		inner.QueryAsync(
 				Arg.Any<string>(),
-				Arg.Any<IEnumerable<KeyValuePair<string, string>>>(),
+				Arg.Any<IEnumerable<KeyValuePair<string, object?>>>(),
 				Arg.Any<CancellationToken>())
 			.Returns([]);
 

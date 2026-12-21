@@ -81,7 +81,7 @@ sealed partial class DefaultRepository<TEntity> {
 
 			this._logger.LogItemCreated(value);
 
-			return optimizeBandwidth ? value : response.Resource;
+			return Written(value, response, optimizeBandwidth);
 
 		} catch (CosmosException e) when (e.StatusCode == HttpStatusCode.Conflict) {
 			throw new AlreadyExistsException($"Item {value.Id} already exists.", e);

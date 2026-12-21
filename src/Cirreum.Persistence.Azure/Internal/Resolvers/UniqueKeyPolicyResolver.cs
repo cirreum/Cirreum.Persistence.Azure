@@ -17,13 +17,10 @@ internal static class UniqueKeyPolicyResolver {
 
 		var keyNameToPathsMap = new Dictionary<string, List<string>>();
 
+		// A property can carry several keys, so every attribute is read.
 		foreach ((var uniqueKey, var property) in itemType.GetProperties()
 					 .Where(x => Attribute.IsDefined(x, ukAttributeType))
-					 .Select(x => (x.GetCustomAttribute<UniqueKeyAttribute>(), x))) {
-
-			if (uniqueKey is null) {
-				continue;
-			}
+					 .SelectMany(x => x.GetCustomAttributes<UniqueKeyAttribute>().Select(a => (a, x)))) {
 
 			// A key with no explicit path uses the stored property name, resolved the same
 			// way as the indexing paths.

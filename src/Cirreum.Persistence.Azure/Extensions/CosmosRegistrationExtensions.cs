@@ -12,6 +12,7 @@ using Cirreum.ServiceProvider.Configuration;
 using Microsoft.Azure.Cosmos;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using System;
 using System.Net.Http;
@@ -42,8 +43,12 @@ internal static class CosmosRegistrationExtensions {
 				"Identity-based authentication requires the account endpoint URI as the connection value.");
 		}
 
-		// Track keyed instance settings
-		InstanceSettingsRegistry.RegisterKeyedSettings(serviceKey, settings);
+		// Keep the instance settings in this host's services
+		services.AddKeyedSingleton(serviceKey, settings);
+
+		// Shared by every instance, and needed on both the configuration and the AddCosmosDb paths
+		services.TryAddSingleton(typeof(IContainerFactory<>), typeof(ContainerFactory<>));
+		services.TryAddSingleton<ICosmosQueryableProcessor, DefaultCosmosQueryableProcessor>();
 
 		// Register Keyed Cosmos Client Provider
 		services.AddKeyedSingleton<ICosmosClientProvider>(serviceKey,
@@ -167,7 +172,7 @@ internal static class CosmosRegistrationExtensions {
 		var clientProvider = serviceProvider.GetRequiredKeyedService<ICosmosClientProvider>(serviceKey);
 		settings.HealthOptions ??= new AzureCosmosHealthCheckOptions();
 		settings.HealthOptions.DatabaseId = settings.DatabaseId;
-		return new AzureCosmosHealthCheck(clientProvider, env.IsProduction(), cache, settings.HealthOptions);
+		return new AzureCosmosHealthCheck(serviceKey, clientProvider, env.IsProduction(), cache, settings.HealthOptions);
 	}
 
 }

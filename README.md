@@ -431,11 +431,12 @@ Every call is logged at Info level with the entity type, caller member, file, an
 
 For unit testing, use the built-in in-memory repository:
 
+It serializes with System.Text.Json, checks ETags, applies every patch operation and throws the same
+`NotFoundException`, `AlreadyExistsException` and `ConcurrencyException` as the Cosmos repository.
+
 > **Limitation:** the in-memory repository does not support raw-SQL queries
 > (`QueryAsync(string, …)` throws `NotImplementedException`), so `MoveAsync`'s descendant
-> cascade cannot be exercised in-memory. Expression/path-based patch operations
-> (`UpdatePartialAsync`) are fully applied, including the protected repository's ancestor-chain
-> patches.
+> cascade cannot be exercised in-memory.
 
 ```csharp
 // Register in-memory repository for testing

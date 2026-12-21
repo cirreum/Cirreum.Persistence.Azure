@@ -1,7 +1,7 @@
 namespace Cirreum.Persistence.Internal.Factories;
 
 using Cirreum.Persistence;
-using Cirreum.Persistence.Internal;
+using Cirreum.Persistence.Configuration;
 using Cirreum.Persistence.Internal.Providers;
 using Cirreum.Persistence.Internal.Resolvers;
 using Microsoft.Azure.Cosmos;
@@ -84,7 +84,7 @@ internal sealed class ContainerFactory<TEntity>(
 
 	private async Task<Container> ResolveContainerAsync(string key) {
 
-		var settings = InstanceSettingsRegistry.GetSettings(key);
+		var settings = serviceProvider.GetRequiredKeyedService<AzureCosmosInstanceSettings>(key);
 		var entityName = typeof(TEntity).FullName;
 
 		try {

@@ -56,7 +56,7 @@ sealed partial class DefaultRepository<TEntity> {
 
 			this._logger.LogItemUpdated(value);
 
-			return optimizeBandwidth ? value : response.Resource;
+			return Written(value, response, optimizeBandwidth);
 
 		} catch (CosmosException e) when (e.StatusCode == HttpStatusCode.NotFound) {
 			throw new NotFoundException(value.Id);
@@ -87,8 +87,11 @@ sealed partial class DefaultRepository<TEntity> {
 		string? etag = default,
 		CancellationToken cancellationToken = default) {
 
+		// An auditable entity's patch also sets its two audit fields, so they are kept free.
+		var isAuditable = typeof(IAuditableEntity).IsAssignableFrom(typeof(TEntity));
 		var patchOperationBuilder = new PatchOperationBuilder<TEntity>(
-			this._settings.SerializationOptions.MappedNamingPolicy);
+			this._settings.SerializationOptions.MappedNamingPolicy,
+			reserved: isAuditable ? 2 : 0);
 
 		builder(patchOperationBuilder);
 
@@ -103,7 +106,8 @@ sealed partial class DefaultRepository<TEntity> {
 
 		try {
 
-			if (typeof(IAuditableEntity).IsAssignableFrom(typeof(TEntity))) {
+			if (isAuditable) {
+				patchOperationBuilder.ReleaseReserved();
 				var user = await this._userAccessor.GetUserState();
 				var namingPolicy = this._settings.SerializationOptions.MappedNamingPolicy;
 				patchOperationBuilder.SetByPath(StoredPropertyName.Resolve(typeof(TEntity), nameof(IAuditableEntity.ModifiedBy), namingPolicy), user.Name);

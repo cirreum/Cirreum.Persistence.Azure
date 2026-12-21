@@ -1,32 +1,36 @@
 ﻿namespace Cirreum.Persistence;
 
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
+// Serialized with System.Text.Json, as the Cosmos repository is, so [JsonPropertyName] and the
+// "_etag" and "_ts" system properties read back the same way.
 sealed partial class InMemoryRepository<TEntity> {
+
+	private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
 
 	private static string SerializeItem(
 	   TEntity item,
 	   string? etag = null,
 	   long? ts = null) {
+
 		ArgumentNullException.ThrowIfNull(item);
-		var jObject = JObject.FromObject(item);
+
+		var json = JsonSerializer.SerializeToNode(item, item.GetType(), SerializerOptions)!.AsObject();
 		if (etag != null) {
-			jObject["_etag"] = JToken.FromObject(etag);
+			json["_etag"] = etag;
 		}
-
 		if (ts.HasValue) {
-			jObject["_ts"] = JToken.FromObject(ts);
+			json["_ts"] = ts.Value;
 		}
-
-		return jObject.ToString();
+		return json.ToJsonString(SerializerOptions);
 
 	}
 
 	internal TEntity DeserializeItem(string jsonItem) =>
-		JsonConvert.DeserializeObject<TEntity>(jsonItem)!;
+		JsonSerializer.Deserialize<TEntity>(jsonItem, SerializerOptions)!;
 
 	internal static TDeserializeTo DeserializeItem<TDeserializeTo>(string jsonItem) =>
-		JsonConvert.DeserializeObject<TDeserializeTo>(jsonItem)!;
+		JsonSerializer.Deserialize<TDeserializeTo>(jsonItem, SerializerOptions)!;
 
 }

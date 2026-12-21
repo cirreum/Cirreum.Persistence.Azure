@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 sealed class AzureCosmosHealthCheck(
+	string serviceKey,
 	ICosmosClientProvider clientProvider,
 	bool isProduction,
 	IMemoryCache memoryCache,
@@ -18,7 +19,8 @@ sealed class AzureCosmosHealthCheck(
 
 	private readonly ICosmosClientProvider _clientProvider = clientProvider;
 	private readonly AzureCosmosHealthCheckOptions _options = options;
-	private readonly string _cacheKey = $"_azure_cosmosdb_health_{clientProvider.GetType().Name}";
+	// One result per instance: two instances share the provider type, not the database.
+	private readonly string _cacheKey = $"_azure_cosmosdb_health_{serviceKey}";
 	private readonly TimeSpan _cacheDuration = options.CachedResultTimeout ?? TimeSpan.FromSeconds(60);
 	private readonly TimeSpan _failureCacheDuration = TimeSpan.FromSeconds(Math.Max(35, (options.CachedResultTimeout ?? TimeSpan.FromSeconds(60)).TotalSeconds / 2));
 	private readonly bool _cacheDisabled = (options.CachedResultTimeout is null || options.CachedResultTimeout.Value.TotalSeconds == 0);
@@ -40,10 +42,10 @@ sealed class AzureCosmosHealthCheck(
 			return cachedResult;
 		}
 
-		// If not in cache, ensure only one thread updates it
+		// If not in cache, ensure only one thread updates it. A wait that is cancelled takes nothing,
+		// so it is outside the try and releases nothing.
+		await this._semaphore.WaitAsync(cancellationToken);
 		try {
-
-			await this._semaphore.WaitAsync(cancellationToken);
 
 			// Double-check after acquiring semaphore
 			if (memoryCache.TryGetValue(this._cacheKey, out cachedResult)) {

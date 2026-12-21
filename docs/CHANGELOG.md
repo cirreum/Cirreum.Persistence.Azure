@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking
+
+- Targets `net11.0` only. `net10.0` applications stay on 4.x. See [MIGRATION-v5.md](MIGRATION-v5.md).
+- On `Cirreum.Persistence.NoSql` 2.0: `QueryAsync(parameterizedQuery, parameters)` takes `object?` values, and
+  `Etag` has a setter. Also on `Cirreum.Domain` 6.0 and `Cirreum.ServiceProvider` 2.0.
+- An auditable entity's `UpdatePartialAsync` takes at most eight operations, and any other entity's at most ten.
+  Two are kept for the audit fields. Nine reached Cosmos DB as eleven and were refused there.
+- The in-memory repository serializes with System.Text.Json, checks ETags, and throws `NotFoundException`,
+  `AlreadyExistsException` and `ConcurrencyException` instead of `CosmosException`. `UpdateAsync(entity)`
+  checks the ETag; it skipped the check.
+
+### Changed
+
+- Each host keeps its own instance settings in its services. A second host in the same process with the same
+  service key got the first host's settings.
+- The in-memory repository applies `Add`, `Remove` and `Increment`, and records `IncrementByPath`.
+- References `Microsoft.Extensions.Caching.Memory`, which `Cirreum.ServiceProvider` 2.0 no longer brings in.
+
+### Fixed
+
+- With `OptimizeBandwidth` on (the default), `CreateAsync`, `UpdateAsync` and a soft delete return the entity
+  with the ETag Cosmos DB assigned. Updating an entity returned by `CreateAsync` threw "Missing valid ETag", and
+  one returned by `UpdateAsync` was refused as a conflict. The setting's documentation described `true` and
+  `false` the wrong way round.
+- `FirstOrNullAsync` and `ExistsAsync` with a predicate read until they find an item or the results end. They
+  read one page, and Cosmos DB can return an empty page before the item.
+- `CreateAsync` tried again with the same entity keeps its id. It appended the partition key a second time.
+- A property can belong to more than one `[UniqueKey]`. It threw `AmbiguousMatchException`.
+- A hard delete returns the deleted entity. It returned null.
+- Each instance has its own health result. A second instance reported the first one's cached result, so a
+  failing database could show as healthy. A cancelled health check no longer releases a lock it never took.
+- A host configured only through `AddCosmosDb` can build a repository. The container factory and query
+  processor were registered only from configuration.
+
 ## [4.3.0] - 2026-12-14
 
 ### Changed

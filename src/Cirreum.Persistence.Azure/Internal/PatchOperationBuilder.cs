@@ -13,15 +13,29 @@ sealed class PatchOperationBuilder<TEntity>
 	: IPatchOperationBuilder<TEntity>
 	where TEntity : IEntity {
 
-	public PatchOperationBuilder(JsonNamingPolicy? namingPolicy = null) {
+	/// <summary>The most operations Cosmos DB accepts in one patch.</summary>
+	internal const int MaxOperations = 10;
+
+	private int _reserved;
+
+	/// <param name="namingPolicy">The naming policy of the stored property names.</param>
+	/// <param name="reserved">Operations kept for the repository, such as the audit fields.</param>
+	public PatchOperationBuilder(JsonNamingPolicy? namingPolicy = null, int reserved = 0) {
 		this._namingStrategy = namingPolicy ?? JsonNamingPolicy.CamelCase;
+		this._reserved = reserved;
 	}
+
+	/// <summary>Frees the reserved operations, for the repository to add its own.</summary>
+	internal void ReleaseReserved() => this._reserved = 0;
 
 	private readonly List<PatchOperation> _patchOperations = [];
 	private readonly JsonNamingPolicy _namingStrategy;
 	private void CanAddPatchOperation() {
-		if (this._patchOperations.Count > 10) {
-			throw new InvalidOperationException("Cannot exceed 10 patch operations on a single entity.");
+		if (this._patchOperations.Count >= MaxOperations - this._reserved) {
+			throw new InvalidOperationException(this._reserved == 0
+				? $"A patch can hold at most {MaxOperations} operations."
+				: $"A patch can hold at most {MaxOperations} operations, and {this._reserved} are kept for the audit fields of " +
+				  $"{typeof(TEntity).Name}, so it allows {MaxOperations - this._reserved}.");
 		}
 	}
 
@@ -136,6 +150,7 @@ sealed class PatchOperationBuilder<TEntity>
 	public IPatchOperationBuilder<TEntity> IncrementByPath(string propertyPath, long value) {
 		this.CanAddPatchOperation();
 		propertyPath = PatchOperationBuilder<TEntity>.EnsureLeadingSlash(propertyPath);
+		this._rawPatchOperations.Add(new InternalPatchOperation(propertyPath.TrimStart('/'), value, PatchOperationType.Increment));
 		this._patchOperations.Add(PatchOperation.Increment(propertyPath, value));
 		return this;
 	}
@@ -144,6 +159,7 @@ sealed class PatchOperationBuilder<TEntity>
 	public IPatchOperationBuilder<TEntity> IncrementByPath(string propertyPath, double value) {
 		this.CanAddPatchOperation();
 		propertyPath = PatchOperationBuilder<TEntity>.EnsureLeadingSlash(propertyPath);
+		this._rawPatchOperations.Add(new InternalPatchOperation(propertyPath.TrimStart('/'), value, PatchOperationType.Increment));
 		this._patchOperations.Add(PatchOperation.Increment(propertyPath, value));
 		return this;
 	}

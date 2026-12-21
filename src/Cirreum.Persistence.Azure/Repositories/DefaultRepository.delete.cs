@@ -27,13 +27,14 @@ sealed partial class DefaultRepository<TEntity> {
 		if (softDelete is false) {
 			try {
 
-				var response = await container
+				await container
 					.DeleteItemAsync<TEntity>(value.Id, pk, options, cancellationToken)
 					.ConfigureAwait(false);
 
 				this._logger.LogItemDeleted<TEntity>(value.Id);
 
-				return optimizeBandwidth ? value : response.Resource;
+				// Cosmos DB returns no content for a delete, so the entity given is the one deleted.
+				return value;
 
 			} catch (CosmosException e) when (e.StatusCode == HttpStatusCode.NotFound) {
 				throw new NotFoundException(value.Id);
@@ -69,7 +70,7 @@ sealed partial class DefaultRepository<TEntity> {
 
 			_logger.LogItemSoftDeleted<TEntity>(value.Id);
 
-			return optimizeBandwidth ? value : response.Resource;
+			return Written(value, response, optimizeBandwidth);
 
 		} catch (CosmosException e) when (e.StatusCode == HttpStatusCode.NotFound) {
 			throw new NotFoundException(value.Id);

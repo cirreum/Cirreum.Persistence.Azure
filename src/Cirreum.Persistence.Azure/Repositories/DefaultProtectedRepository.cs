@@ -54,8 +54,9 @@ sealed partial class DefaultProtectedRepository<TEntity>
 	private string ResolveJsonName(string propertyName) =>
 		Internal.StoredPropertyName.Resolve(typeof(TEntity), propertyName, this._namingPolicy);
 
-	private static System.Text.Json.JsonNamingPolicy ResolveNamingPolicy(string serviceKey) =>
-		Internal.InstanceSettingsRegistry.TryGetSettings(serviceKey)?.SerializationOptions.MappedNamingPolicy
+	// The repository carries the settings of its instance.
+	private static System.Text.Json.JsonNamingPolicy ResolveNamingPolicy(IRepository<TEntity> repository) =>
+		(repository as DefaultRepository<TEntity>)?.Settings.SerializationOptions.MappedNamingPolicy
 			?? System.Text.Json.JsonNamingPolicy.CamelCase;
 
 	/// <summary>
@@ -90,7 +91,7 @@ sealed partial class DefaultProtectedRepository<TEntity>
 		this._repository = repository;
 		this._evaluator = evaluator;
 		this._logger = logger;
-		this._namingPolicy = ResolveNamingPolicy(Cirreum.ServiceProvider.Configuration.ServiceProviderSettings.DefaultKey);
+		this._namingPolicy = ResolveNamingPolicy(repository);
 	}
 
 	/// <summary>
@@ -105,7 +106,7 @@ sealed partial class DefaultProtectedRepository<TEntity>
 		this._repository = services.GetRequiredKeyedService<IRepository<TEntity>>(key);
 		this._evaluator = evaluator;
 		this._logger = logger;
-		this._namingPolicy = ResolveNamingPolicy(key);
+		this._namingPolicy = ResolveNamingPolicy(this._repository);
 	}
 
 }
